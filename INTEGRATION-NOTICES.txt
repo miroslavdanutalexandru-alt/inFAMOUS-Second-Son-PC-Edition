@@ -17,5 +17,10 @@ Second Son's target detection and Vulkan executor implementation are specific to
 
 This local build has not been prepared or audited for public redistribution.
 NVIDIA and AMD SDK binaries retain their vendor licenses, included in the packaged build.
+Physical stick deadzones, controller touchpad/motion chords, drawDistance, the experimental
+particle late read (off by default), compute push-descriptor shadowing and the readback window
+are merged from NEZDES/inFAMOUS-Second-Son-PC-Edition integration/nzds-fepes.
+The mod plugin loader, SDK, [Mods] config and guest-range re-scan are merged from
+cixxwastaken/inFAMOUS-Second-Son-PC-Edition feature/plugin-loader (revisions in integration-sources.json).
 Material-only upscaler LOD bias follows the approach documented in KytyPS5's
 src/graphics/host_gpu/renderer/cache/samplerCache.h (effects flicker, issues #232/#85).

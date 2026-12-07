@@ -213,6 +213,55 @@
         "04b88ffea08a485d88837493a67619f246867839 Add language support for game settings and system language detection",
         "8e167dcb5f0d3bcfd39522e3b52360098ffe7f5e inFAMOUS Second Son native PC port"
       ]
+    },
+    {
+      "name": "nezdes",
+      "commit": "07abf02190ed6e333e8f19b26693ad95a99b38b1",
+      "remote": "https://github.com/NEZDES/inFAMOUS-Second-Son-PC-Edition.git",
+      "branch": "integration/nzds-fepes",
+      "cherry_picked": [
+        "f93d4136e43abf367456721d4df0da677e03fd5f (feat/draw-distance, docs only)"
+      ],
+      "recent_commits": [
+        "07abf02190ed6e333e8f19b26693ad95a99b38b1 perf(gpu): configurable readback window around CPU reads of kept-back blocks",
+        "2becc8eee42522a88d19605181b165a156b84b2e test(input): centre the sticks after the device change before the spray block",
+        "3810893114c6ab480a1b584a430fbcaf97a6c986 fix(input): keep the camera still in spray when the physical stick is deflected",
+        "77a676982fe2c545ea7d50df34e7f85145ff592c fix(input): exit controller spray on walking and restore same-frame camera",
+        "9f6951719b4fd92de275583f40a30aeaade63f02 test(gpu): standalone compute push-shadow helper tests against real Vulkan headers",
+        "252650162a25eea1da92b51a2b8a1d4ff401f0f2 docs(particles): document enforced REA-3 safe reset refusal and PR summary",
+        "77f3d268cd10bff3c560f4ca2bd99157ce02f77d fix(particles): refuse incompatible REA-3 safe reset override",
+        "2511afa65e59a3f0b73968f54b4ababb4ae609f2 test(launcher): fix draw distance TOML string escaping",
+        "750d234c5f7d47f1e553f94f1b0c016e26b67c09 Docs: drawDistance in the sample config, README and docs/DRAW_DISTANCE.md",
+        "9fd738e1f92f81f10a1113a1521d4c57b9fb0ee4 fix(input): land a fresh contact on a View re-press inside the click tail",
+        "f4ec751ea1ca0c7bfa1fa676564eddf74e510a24 perf(gpu): cache compute push descriptors with independent invalidation",
+        "f1332b7bea725e9f2acf17421fb4315556b302ec Particles: experimental late read and per-light single ring submit (OFF by default)",
+        "29da23af2e74bd390f6545798a7c433cf14d96e8 Graphics: add startup-only drawDistance LOD table scaling",
+        "e2700ffb118bd2f3033d67633c42b25a1a8c8915 fix(input): match reference gamepad click, two-finger and spray behaviour",
+        "a0bffb33abedde362229619a4c4f3afb81787f17 test(input): cover gamepad gestures and held-swipe guest state",
+        "b62bb8ae7945d3e1b1094cc88318a7f968e72beb feat(input): emulate touchpad and motion with controller chords",
+        "628b41e86f76b5ad47669dbac01b3ef31669396f test(input): cover physical stick deadzones and input merging",
+        "ec3d8cb8f01747e89a2be3b345fad69ff4e7308a feat(input): add configurable radial physical stick deadzones"
+      ]
+    },
+    {
+      "name": "cixxwastaken",
+      "commit": "7eb2ea9899eadc559be3aaa64045816f73136dc4",
+      "remote": "https://github.com/cixxwastaken/inFAMOUS-Second-Son-PC-Edition.git",
+      "branch": "feature/plugin-loader",
+      "recent_commits": [
+        "7eb2ea9899eadc559be3aaa64045816f73136dc4 Mods: refuse a plugin's mistakes when asked for, never part-way through Commit",
+        "27f8b801cca4481c79a47afd5c93b3c27217028e Mods: docs",
+        "fb936e20556255a14e26cf621a96393a4c93a83e Launcher: Mods page",
+        "aca2f84aa13bab5fdf25e0ba6341e521336afb2e Mods: [Mods] enabled / disabled from the user settings file",
+        "df92a4043953f203f9a5793ec16214abcc1252a6 Memory: choose the guest range again when another thread took part of it",
+        "711616f856df8bb9979312119fe7b05a6e2e8380 Mods: example plugins and SDK guide",
+        "08a35941a1ec213dac44f78eea0e8f3187bbc4f7 Mods: plugin loader wired into the SecondSonPC loader",
+        "78edd432858cce76304c14bb0b5541eac0fba832 Mods: hook chain with transactional commit",
+        "28e1727ef733bb75194c307c25f7d6bd53de3cbe Mods: SDK header and register-hook stub",
+        "2adabcbe94d6c05698acde9a68c175d10ff1d52d Mods: mod.json reader",
+        "8f9cc49a152ee1ed13657b5c7db533a7be09437c Mods: test target, [Mods] config, log category",
+        "1bb96a51d92cd33980d99128b1bbf0ff1dcd78fc Mods: design and implementation plan for the plugin loader"
+      ]
     }
   ],
   "game": {
