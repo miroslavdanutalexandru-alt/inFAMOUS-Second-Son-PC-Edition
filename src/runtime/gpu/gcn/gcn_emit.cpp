@@ -11,6 +11,7 @@
 #include <spirv/unified1/GLSL.std.450.h>
 
 #include "runtime/gpu/gcn/spirv_builder.h"
+#include "runtime/gpu/gcn/whole_quad_mask.h"
 
 namespace SecondSon::Gpu::Gcn {
 
@@ -2767,8 +2768,21 @@ void Emitter::EmitScalar(const Inst& in, std::string_view name) {
         return;
     }
     if (name == "s_wqm_b64") {
-        // whole quad mode: the oracle keeps the mask (helper lanes run the fragment program anyway)
-        const auto a = src64(0);
+        // Keep exec->exec's existing helper-lane behaviour. Other destinations must receive
+        // the source expanded to whole quads, rather than a copy (HayatoG/SotC WQM fix).
+        auto a = src64(0);
+        if (o.dst[0] != kExecLo || o.src[0] != kExecLo) {
+            struct MaskOps {
+                using Value = Id;
+                SpirvBuilder& b;
+                Id type;
+                Id Or(Id x, Id y) { return b.Op(Op::OpBitwiseOr, type, {x, y}); }
+                Id And(Id x, u32 y) { return b.Op(Op::OpBitwiseAnd, type, {x, b.U32(y)}); }
+                Id Right(Id x, u32 n) { return b.Op(Op::OpShiftRightLogical, type, {x, b.U32(n)}); }
+                Id Left(Id x, u32 n) { return b.Op(Op::OpShiftLeftLogical, type, {x, b.U32(n)}); }
+            } op{b_, t_u32_};
+            a = {ExpandWholeQuadMask(op, a.first), ExpandWholeQuadMask(op, a.second)};
+        }
         set64(o.dst[0], a);
         SetScc(nz64(a));
         return;

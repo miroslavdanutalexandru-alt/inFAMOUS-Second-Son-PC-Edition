@@ -1,0 +1,21 @@
+Custom integration: local build based on kam0n4ik/inFAMOUS-Second-Son-PC-Edition.
+Exact base and donor revisions are recorded in integration-sources.json.
+
+New integration files and adapted fixes carry SPDX-License-Identifier: GPL-2.0-or-later.
+The whole-quad mask fix is adapted from HayatoG/iss_pc, whose source credits
+AjncSystem/ShadowOfTheColossus-PC commits debb0c49 and e3227814.
+Mouse auto-follow suppression is adapted from aliveoutside/infamous-second-son-linux
+commit 5940565, which credits axylpup/shadPS4 src/core/mouse_aim.cpp.
+Dual-trackpad mapping is adapted from HayatoG/iss_pc commit 30c3f7a (Everelsu).
+Original projects and third-party components retain their own copyrights and licenses.
+Spray aiming limits and per-count sensitivity follow aliveoutside's pad_spray_step
+in the local infamous-second-son-linux source (GPL-2.0-or-later).
+
+The DLSS UI composition work follows the scene-before-UI design examined in the local
+Bloodborne PC v1.9.7 and Uncharted PC dev-0.3.6.36 sources (GPL-2.0-or-later).
+Second Son's target detection and Vulkan executor implementation are specific to this build.
+
+This local build has not been prepared or audited for public redistribution.
+NVIDIA and AMD SDK binaries retain their vendor licenses, included in the packaged build.
+Material-only upscaler LOD bias follows the approach documented in KytyPS5's
+src/graphics/host_gpu/renderer/cache/samplerCache.h (effects flicker, issues #232/#85).

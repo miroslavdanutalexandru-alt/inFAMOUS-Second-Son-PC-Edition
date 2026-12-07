@@ -1,0 +1,104 @@
+2026-11-03: Second Son EU v1.07, RTX 5070, DLSS Performance 1920x1080 -> 3840x2160.
+
+Change:
+SSPC_UPSCALE_NATIVE_UI=1 evaluates the upscaler before the first post-tone-map
+RGBA8 draw that reattaches the scene depth. The scene is reconstructed once;
+later UI draws use a separate output-size colour/depth/stencil target and scaled
+viewports/scissors. The final display draw samples that composition. Depth and
+motion still come from the end of the velocity pass, before UI overwrites depth.
+Unsupported boundaries/formats fall back to the legacy path. Frame generation
+also retains the legacy path; separate HUD-less capture for it is not implemented.
+
+References examined: local Bloodborne v1.9.7 and Uncharted dev-0.3.6.36 source.
+No game-specific shader identifiers were copied between titles.
+
+Validation evidence:
+validation/dlss-20261103-114443: new UI path, jitter enabled, clean exit.
+  upscale/color_1600.png: scene without the SEARCH CRASH text.
+  frames/flip_001602.png through 001609: final 4K frames containing the text.
+  stability.json: rigid-patch translation estimated with OpenCV ECC. Text range
+  about 0.00013 px horizontally; sampled scene patches under 0.07 px.
+validation/dlss-20261103-114853: old display-time path, same DLSS/jitter settings.
+  Text range about 0.041 px horizontally. Scene patches were also stable here.
+These short captures establish UI separation, not a universal fix for all shaking.
+Readback slows capture; fire, vegetation, camera animation and illumination vary.
+The original stationary-object shaking was not decisively reproduced in these runs.
+
+Follow-up: pause-menu jitter reproduced and fixed.
+validation/dlss-20261103-115718: eight installed-build menu frames. Title movement
+  1.755 px horizontal / 1.658 px vertical; items 1.734 / 1.652 px.
+validation/dlss-20261103-115926: same test with explicit pausing-screen exclusion.
+  Title, items and border show zero measured movement across all eight frames.
+  Menu frames reuse the scene depth but have no velocity/upscale evaluation; the
+  old scene-depth heuristic jittered their text without temporal reconstruction.
+The normal executable now samples the observed pause-menu state once per GPU
+frame, excludes menu geometry from jitter and resets temporal history on changes.
+Installed SHA256: 89415B42BA254E9FB14B0BAE1DC1B2B43D93F6BFE25931E6583ABDDB6139040C.
+Backup: validation/before-menu-jitter-fix/SecondSonPC.exe.
+Shadow-jitter experiment 120403 did not show an improvement and was not enabled
+in the installed build. Further tests target the user-reported oil-patch boundary.
+
+Oil-edge investigation (not installed as a claimed fix):
+120749: screen-space reflections disabled only in the test process; normal quality
+  remains Original. Did not conclusively identify the reported boundary.
+120959: small depth-writing/equality-tested geometry included in jitter, following
+  Uncharted's rule. Gameplay completed normally; seven pure classification tests
+  pass, including world quads versus unconditional depth clears. This candidate
+  remains separate from the normal executable pending identification of the edge.
+121226 / 121907: diagnostic omission of PS hashes 496896787b9aee45 and
+  6c211a586958659b, respectively. Neither established the exact oil-edge defect.
+No diagnostic draw omission or reflection override is enabled in normal launchers.
+The latest source/build and SecondSonPC-dlss-test.exe contain the small-geometry
+candidate; normal SecondSonPC.exe remains the verified menu-only fix named above.
+
+User-annotated area, subsequent installation (supersedes the preceding install):
+The user marked grass/ground under the overturned vehicle, to the right of the
+flames, by editing 120959/frames/flip_001602.png. That edited image is preserved
+and excluded from further numerical comparisons. Diagnostic ROI: (2100,520)-(2470,690).
+122558: jitter off reduced variation but visibly softened grass; not adopted.
+122808: jitter on, post-DLSS sharpening 0 rather than default 50 percent.
+123234: same, automatic -1 mip bias limited to 0; too soft, not adopted.
+123603: same, mip bias limited to -0.5; selected compromise, clean game exit.
+All tests retain 1920x1080 scene -> 3840x2160 DLSS Performance. Fire and foliage
+animate between captures, so measurements are comparative evidence, not a proof
+that the reported flicker is eliminated. The edge-Laplacian temporal deviation
+was 8.04 in 114443, 5.83 in 122808 and 5.56 in 123603, in the marked ROI.
+inspect-highlighted-edge.py produces the comparison image and measurements.
+
+Normal launchers now set SSPC_UPSCALE_LOD_BIAS=-0.5 (a floor for automatic mip bias)
+and keep jitter/native UI on. Settings set upscaleSharpness=0. Small-geometry
+jitter remains explicitly disabled (SSPC_UPSCALE_SMALL_JITTER=0); no unverified
+shadow/SSR/draw-removal experiments are enabled. This is an anti-shimmer tuning
+with slightly softer fine textures, not a claim of a complete renderer fix.
+The installed build contains the verified pause-menu fix plus the tested mip-bias
+limit. Desktop mode, user saves, DLSS Performance and full reflections are retained.
+validation/dlss-20261103-115036: pause screen opened and game exited normally.
+  Vulkan validation requested but SKIPPED: VK_LAYER_KHRONOS_validation absent.
+validation/dlss-20261103-115303: final candidate, clean exit; frames/flip_002352.png
+  visually confirms the fully opened pause/settings menu renders correctly.
+
+Build: build-integration.ps1 passes. Existing integration tests pass (quad masks,
+mouse follow lifecycle and dual trackpad); those tests do not validate DLSS.
+All game tests use copies of saves. Desktop display mode is never changed.
+Dialogue subtitle transitions, other missions, camera motion and frame generation
+still require gameplay checks. The pause-menu mouse-selection issue is separate.
+
+Reproduction tools:
+capture-dlss-integration.ps1 -Candidate -NativeUi -Jitter 1 -Frames 8
+measure-dlss-stability.py validation/<capture-directory>
+install-dlss-ui.ps1 backs up the existing executable and startup scripts before
+enabling the new UI path and jitter in the normal play/English-launcher wrappers.
+2026-11-03 13:04 — Spray input candidate
+Live capture: validation/live-subtitles-20261103-125711 (575 frames, game-session.log).
+Confirmed G/X tutorial pictures use keyboard art; spray stage still displays an R2 graphic.
+No prompt-style switch recorded in this session. Do not infer controller interference.
+Mouse events are received. Motion mode was toggled during the spray sequence.
+Changed VirtualMotion bounds from yaw +/-2.827 and pitch +/-1.3 to +/-0.7 and +/-0.5;
+changed motion radians/count from 0.0015 to 0.0008, following aliveoutside pad_spray_step.
+Full build and integration tests passed, including new spray_motion tests for large movement,
+stationary gyro, immediate edge recovery, and constant pitch while sweeping horizontally.
+Installed SHA256 CCF3A7FB3AFE18E0E170B6373EAA4B507E69024F56496E3DA73851215405D3A9.
+Backup: validation/before-dlss-ui-20261103-130410.
+In-game success is NOT confirmed. User asked to retry spraying.
+Fog, subtitle instability and the R2 tutorial graphic remain unresolved; no rendering changes
+were made during this input adjustment. User's game was closed before installation.

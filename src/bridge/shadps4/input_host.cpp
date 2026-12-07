@@ -18,6 +18,7 @@
 #include "input/controller.h"
 #include "input/input_handler.h"
 #include "input/keyboard_mouse.h"
+#include "input/dual_touchpad.h"
 #include "runtime/pad/pad.h"
 #include "sdl_window.h"
 #include "ui/menu_controller.h"
@@ -105,6 +106,25 @@ bool InterceptWindowEvent(const SDL_Event& event) {
         return false;
     case Ui::EventRoute::Normal:
         break;
+    }
+    // Two physical trackpads represent two independent fingers on the PS4 pad.
+    // The bridge otherwise keys only by finger index, so both trackpads overwrite finger 0.
+    if (event.type == SDL_EVENT_GAMEPAD_TOUCHPAD_DOWN || event.type == SDL_EVENT_GAMEPAD_TOUCHPAD_UP ||
+        event.type == SDL_EVENT_GAMEPAD_TOUCHPAD_MOTION) {
+        auto& controllers = *Common::Singleton<::Input::GameControllers>::Instance();
+        const auto slot = controllers.GetGamepadIndexFromJoystickId(event.gtouchpad.which);
+        if (slot < Pad::kSlots) {
+            auto* controller = Controller(slot);
+            if (controller->m_sdl_gamepad && SDL_GetNumGamepadTouchpads(controller->m_sdl_gamepad) == 2) {
+                Input::DualTouch touch{};
+                if (Input::MapDualTouchpad(event.gtouchpad.touchpad, event.gtouchpad.finger,
+                                          event.gtouchpad.x, event.gtouchpad.y, touch)) {
+                    controller->SetTouchpadState(touch.finger, event.type != SDL_EVENT_GAMEPAD_TOUCHPAD_UP,
+                                                touch.x, touch.y);
+                }
+                return true;
+            }
+        }
     }
     const auto r = Input::Player1().OnEvent(event);
     if (r.hotkey == Input::KeyboardMouse::Hotkey::ToggleFps) {

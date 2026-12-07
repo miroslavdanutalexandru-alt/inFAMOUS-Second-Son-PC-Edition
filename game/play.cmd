@@ -1,4 +1,9 @@
 @echo off
+rem Reconstruct the scene with DLSS before composing the UI at output resolution.
+set "SSPC_UPSCALE_NATIVE_UI=1"
+set "SSPC_UPSCALE_JITTER=1"
+set "SSPC_UPSCALE_LOD_BIAS=-0.5"
+set "SSPC_UPSCALE_SMALL_JITTER=0"
 rem inFAMOUS: Second Son - PC Edition. Lives in the game's folder (the one with eboot.bin) next to SecondSonPC.exe.
 rem Starts the game with every measured improvement that is on for players (README.md, Performance):
 rem the native command processor preset, the city preset, the second Vulkan recording thread and its batching,
@@ -8,8 +13,8 @@ rem Saves: userdata\ here, copied to userdata\savedata_backups\<date_time> befor
 rem Arguments are passed on to SecondSonPC.exe. The game starts at once: SecondSonPC.exe started on its own opens the
 rem launcher first (its Play applies this same preset).
 cd /d "%~dp0"
-if not exist "%~dp0eboot.bin" (
-    echo eboot.bin is not in this folder - put SecondSonPC into the game's folder ^(README.md, Installation^).
+if not exist "%~dp0SecondSonPC.toml" (
+    echo SecondSonPC.toml is missing - configure its Game path before launching.
     pause
     exit /b 1
 )
@@ -53,4 +58,4 @@ if defined SSPC_PLAY_EXPERIMENTAL (
 )
 for /f %%i in ('powershell -NoProfile -Command "Get-Date -Format yyyyMMdd_HHmmss"') do set STAMP=%%i
 if exist "%~dp0userdata\home" if defined STAMP xcopy /e /i /q /y "%~dp0userdata\home" "%~dp0userdata\savedata_backups\%STAMP%" >nul
-start "" /wait /d "%~dp0" "%~dp0SecondSonPC.exe" --no-launcher %*
+start "" /wait /d "%~dp0" "%~dp0SecondSonPC.exe" --no-launcher --settings "%~dp0launcher-data\SecondSonPC\settings.toml" %*

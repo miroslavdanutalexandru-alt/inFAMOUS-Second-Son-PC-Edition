@@ -17,6 +17,7 @@
 #include "base/log.h"
 #include "engine/guest_probe.h"
 #include "input/keyboard_mouse.h"
+#include "input/mouse_follow_hold.h"
 #include "runtime/pad/pad.h"
 
 namespace SecondSon::Engine::MouseCamera {
@@ -311,6 +312,9 @@ using IntegrateFn = SSPC_SYSV_ABI void (*)(u64 camera, u64 params, u64 params2, 
                                            float* velocities, float yaw_input, float pitch_input);
 IntegrateFn g_integrate = nullptr;
 bool g_direct = false;
+constexpr u64 kNoAutoFollow = 0xe16c40; // EU 01.07; aliveoutside 5940565 / axylpup mouse_aim.cpp
+u8* g_no_auto_follow = nullptr;
+Input::MouseFollowHold g_follow_hold;
 
 struct CameraStats {
     u64 frames = 0, moved = 0;
@@ -353,6 +357,10 @@ SSPC_SYSV_ABI void IntegrateProbe(u64 camera, u64 params, u64 params2, u64 arg3,
                                     std::max(hi, before));
             mouse_pitch = current[1] - before;
         }
+    }
+    if (g_direct && g_no_auto_follow != nullptr) {
+        const double now = std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
+        g_follow_hold.Update(now, mouse_yaw != 0.0 || mouse_pitch != 0.0, *g_no_auto_follow);
     }
     const float yaw0 = current[0], pitch0 = current[1];
     g_integrate(camera, params, params2, arg3, angles, velocities, yaw_input, pitch_input);
@@ -415,6 +423,16 @@ void InstallDirectCamera(u64 base) {
     g_base = base;
     g_integrate = reinterpret_cast<IntegrateFn>(original);
     g_direct = mode != "observe";
+    // The existing integrator hash check above restricts this to the supported executable.
+    // Also check the data mapping before using its no-auto-follow byte.
+    MEMORY_BASIC_INFORMATION mbi{};
+    auto* no_follow = reinterpret_cast<u8*>(base + kNoAutoFollow);
+    if (g_direct && VirtualQuery(no_follow, &mbi, sizeof(mbi)) == sizeof(mbi) &&
+        mbi.State == MEM_COMMIT && !(mbi.Protect & (PAGE_GUARD | PAGE_NOACCESS)) &&
+        (mbi.Protect & (PAGE_READWRITE | PAGE_WRITECOPY | PAGE_EXECUTE_READWRITE | PAGE_EXECUTE_WRITECOPY))) {
+        g_no_auto_follow = no_follow;
+        SSPC_LOG(Engine, Info, "Mouse camera: suppress auto-follow for five seconds after mouse movement");
+    }
     std::thread(&ReportCamera).detach();
     SSPC_LOG(Engine, Info, "Mouse camera: entry probe on the camera integrator 0x14d6f0 ({})",
              g_direct ? "the mouse turns the camera directly" : "observing the stick (SSPC_MOUSE_CAMERA=observe)");

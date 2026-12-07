@@ -1,0 +1,96 @@
+{
+  "scope": "Custom Windows build based on kam0n4ik. Compatible fixes are adapted individually; the projects' competing renderers are not combined.",
+  "integrated": [
+    {
+      "fix": "Whole-quad execution-mask expansion",
+      "source": "HayatoG/iss_pc port/gpu/shadps4/shader_recompiler/frontend/translate/scalar_alu.cpp; originally AjncSystem/ShadowOfTheColossus-PC debb0c49 and e3227814",
+      "implementation": "Adapted for the native GCN emitter and the fallback shadPS4 translator. Existing exec-to-exec helper-lane behavior is retained.",
+      "validation": "296608 scalar mask cases pass; full shader self-test passes. Scene-specific visual comparison remains unverified."
+    },
+    {
+      "fix": "Prevent automatic camera recentering during mouse aiming",
+      "source": "aliveoutside/infamous-second-son-linux 594056538546d4abf9a0008d5ca3217ee7817c8d; credits axylpup/src/core/mouse_aim.cpp",
+      "implementation": "Five-second hold after effective mouse movement, guarded by the existing executable hash check and a writable-memory check. Restores the prior game flag rather than always clearing it.",
+      "validation": "Timeout, extension, prior setting and intervening flag-change tests pass; gameplay pending."
+    },
+    {
+      "fix": "Map dual physical trackpads to separate PS4 touch fingers",
+      "source": "HayatoG/iss_pc 30c3f7a1bc79db1598befd2a3546ed0fd5ee0a03",
+      "implementation": "Only devices reporting exactly two touchpads use the new mapping. Left and right trackpads map to their respective halves; ordinary DualShock/DualSense touch behavior is unchanged.",
+      "validation": "Coordinate, finger separation and invalid-input tests pass; physical dual-trackpad hardware not tested."
+    },
+    {
+      "fix": "Fresh-install startup and save isolation",
+      "source": "Integration testing of kam0n4ik bootstrap against pinned shadPS4 user_manager.cpp",
+      "implementation": "Create default bridge users in memory, avoiding the upstream save-migration dialog and unrelated save migration.",
+      "validation": "Fresh-install settings self-test: 159 checks, zero failures. Shader self-test: 126 checks, zero failures."
+    },
+    {
+      "fix": "Retry guest address-space snapshot races at startup",
+      "source": "Local integration launch test",
+      "implementation": "Replan up to three times only when host ranges become occupied or reservation fails. Existing host mappings are never overwritten; other allocation failures remain fatal.",
+      "validation": "Initial launch reproduced an occupied-range failure. Rebuilt runtime subsequently loaded the game and rendered frames."
+    }
+  ],
+  "already_in_base": [
+    {
+      "feature": "Keyboard prompts including spray-can text and controller-picture replacements",
+      "evidence": "src/ui/prompt_service.cpp; src/ui/prompt_textures.cpp"
+    },
+    {
+      "feature": "Direct mouse camera aiming",
+      "evidence": "src/engine/mouse_camera.cpp"
+    },
+    {
+      "feature": "Adaptive VRAM budget",
+      "evidence": "src/runtime/gpu/native_backend.cpp Backend::AdaptImageBudget"
+    },
+    {
+      "feature": "Touch IDs, held time, orientation reset",
+      "evidence": "third_party/shadPS4/src/input/controller.cpp; src/bridge/shadps4/input_host.cpp"
+    },
+    {
+      "feature": "Save-dialog No/Cancel distinction",
+      "evidence": "src/runtime/savedata/savedata_dialog.cpp"
+    },
+    {
+      "feature": "Save backups retained without automatic deletion",
+      "evidence": "pc-launcher; game/play.cmd"
+    },
+    {
+      "feature": "DLC entitlement handling for this game's unlock-only add-ons",
+      "evidence": "src/runtime/app_content/app_content.cpp"
+    },
+    {
+      "feature": "Resolution, ultrawide, native settings UI, shader precompilation",
+      "evidence": "README.md; src/engine/render; src/settings; src/runtime/gpu/shader"
+    }
+  ],
+  "not_merged": [
+    {
+      "feature": "Replace native backend with axylpup/Liondarkz renderer",
+      "reason": "Different command processors, caches and shader backends. Copying them over would replace the chosen runtime's renderer rather than integrate fixes."
+    },
+    {
+      "feature": "Liondarkz FSR 4 and frame-generation HUD changes",
+      "reason": "Different upscaler/render integration. Retain the base's FSR 3.1 and DLSS paths; no claim that these are equivalent to FSR 4."
+    },
+    {
+      "feature": "Older-CPU F16C emulation",
+      "reason": "Host build and native runtime have broader AVX2/F16C requirements. Requires an end-to-end CPU-compatibility project; this PC has a Ryzen 5 5600X."
+    },
+    {
+      "feature": "Linux/Steam Deck platform plumbing",
+      "reason": "This build targets Windows. Only portable input behavior was adapted."
+    },
+    {
+      "feature": "Valve accelerometer gain, haptics and controller-only input",
+      "reason": "Not yet ported or hardware-tested."
+    },
+    {
+      "feature": "Additional experimental renderer optimizations and cheats",
+      "reason": "Not blindly enabled. Require scene-specific correctness and performance comparisons."
+    }
+  ],
+  "limitations": "This is not an exhaustive merge of every change in every fork. Source histories and exact revisions are recorded in integration-sources.json. No game files are modified."
+}
