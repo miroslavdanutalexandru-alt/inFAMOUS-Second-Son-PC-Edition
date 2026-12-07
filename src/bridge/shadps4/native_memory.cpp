@@ -434,23 +434,33 @@ bool InstallNativeMemory(const App::Config& cfg, s32 sdk_version, u32 psf_attrib
     GetSystemInfo(&system);
     const u64 granularity = system.dwAllocationGranularity;
     const u32 build = HostWindowsBuild();
-    Memory::Layout layout = Memory::GameLayout(HostRegions(granularity), static_cast<u32>(sdk_version), build,
-                                               granularity, cfg.extra_dmem_mib, cfg.extra_fmem_mib);
-    layout.commit = cfg.memory_commit_on_demand ? Memory::CommitMode::OnDemand : Memory::CommitMode::Upfront;
+    // Other threads of the process allocate while the layout is chosen (the GPU driver's CUDA part, started just
+    // before for DLSS, took 2 MiB at the chosen start in 2 of 5 launches): the regions are scanned again and the
+    // layout chosen anew when the range is no longer free by the time it is taken.
+    constexpr int kAttempts = 8;
+    Memory::Layout layout;
+    std::unique_ptr<Memory::VirtualMemory> vm;
     std::string error;
-    auto vm = Memory::VirtualMemory::Create(layout, &error);
-    // The host map is a snapshot: Windows or another startup thread can allocate
-    // into it before reservation. Replan only address-space races, before any
-    // guest mappings exist. Failed Create calls release partial reservations.
-    for (unsigned retry = 0; vm == nullptr && retry < 3 &&
-                             (error.find("is not free on the host") != std::string::npos ||
-                              error.starts_with("cannot reserve [")); ++retry) {
-        SSPC_LOG(Memory, Warning, "Guest address-space snapshot changed; replanning ({}/3): {}", retry + 1, error);
-        layout = Memory::GameLayout(HostRegions(granularity), static_cast<u32>(sdk_version), build,
-                                    granularity, cfg.extra_dmem_mib, cfg.extra_fmem_mib);
+    // Integration: the fork's scan-again loop (up to kAttempts, a short yield between) combined with the local rule
+    // that only address-space races are replanned - any other Create failure is reported at once. Failed Create
+    // calls release their partial reservations, and no guest mapping exists yet.
+    const auto address_race = [](const std::string& e) {
+        return e.find("is not free on the host") != std::string::npos || e.starts_with("cannot reserve [");
+    };
+    for (int attempt = 1; attempt <= kAttempts; ++attempt) {
+        layout = Memory::GameLayout(HostRegions(granularity), static_cast<u32>(sdk_version), build, granularity,
+                                    cfg.extra_dmem_mib, cfg.extra_fmem_mib);
         layout.commit = cfg.memory_commit_on_demand ? Memory::CommitMode::OnDemand : Memory::CommitMode::Upfront;
         error.clear();
         vm = Memory::VirtualMemory::Create(layout, &error);
+        if (vm != nullptr || !address_race(error)) {
+            break;
+        }
+        if (attempt < kAttempts) {
+            SSPC_LOG(Memory, Warning, "--native memory: attempt {} of {}: {}; choosing the guest range again", attempt,
+                     kAttempts, error);
+            Sleep(10); // (lets the other thread finish its allocations)
+        }
     }
     if (vm == nullptr) {
         SSPC_LOG(Memory, Critical, "--native memory: SecondSonPC's memory manager cannot take the guest address space: {}",
