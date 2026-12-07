@@ -2,6 +2,7 @@
 #include "settings/settings_checks.h"
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <cmath>
 #include <cstdlib>
@@ -18,6 +19,7 @@
 
 #include "app/config.h"
 #include "engine/render/display_plan.h"
+#include "engine/render/draw_distance.h"
 #include "input/binding_rules.h"
 #include "input/device_tracker.h"
 #include "input/gamepad_tuning.h"
@@ -119,6 +121,13 @@ void Registry(const CheckFn& check) {
     const Desc* sens = Find("input.mouseSensitivity");
     check(g, "range: NaN sensitivity refused", sens != nullptr && !Validate(*sens, Value{std::nan("")}, e), e);
     check(g, "range: sensitivity 0.5 accepted", sens != nullptr && Validate(*sens, Value{0.5}, e), e);
+    for (const auto id : {"gamepad.leftDeadzone", "gamepad.rightDeadzone"}) {
+        const Desc* dz = Find(id);
+        check(g, std::string(id) + ": 0..50 percent, invalid types/ranges refused",
+              dz != nullptr && Validate(*dz, Value{s64{0}}, e) && Validate(*dz, Value{s64{50}}, e) &&
+                  !Validate(*dz, Value{s64{-1}}, e) && !Validate(*dz, Value{s64{51}}, e) &&
+                  !Validate(*dz, Value{std::nan("")}, e) && !Validate(*dz, Value{std::string("15")}, e), e);
+    }
     const Desc* pm = Find("display.presentMode");
     check(g, "choice: unknown value refused", pm != nullptr && !Validate(*pm, Value{std::string("vsync")}, e), e);
     // R11 display: the stored values of the older files stay valid, the new list values and a file's own numbers too
@@ -184,6 +193,8 @@ void UserFile(const CheckFn& check, const fs::path& dir) {
     o["audio.volume"] = s64{35};
     o["input.mouseSensitivity"] = 1.0;
     o["gamepad.cameraSensitivity"] = 1.25;
+    o["gamepad.leftDeadzone"] = s64{17};
+    o["gamepad.rightDeadzone"] = s64{8};
     o["display.presentMode"] = std::string("fifo");
     o["display.frameRateLimit"] = std::string("75"); // (R11: a number outside the list, as a hand-edited file has it)
     o["display.resolution"] = std::string("1366x768");
@@ -517,6 +528,18 @@ void KeyboardMouseChecks(const CheckFn& check) {
 
 void GamepadChecks(const CheckFn& check) {
     const auto g = "Input.gamepad";
+    const Input::GamepadTuning defaults;
+    u8 lx = Input::EncodePhysicalStickAxis(1156), ly = Input::EncodePhysicalStickAxis(-3225);
+    u8 rx = Input::EncodePhysicalStickAxis(-478), ry = Input::EncodePhysicalStickAxis(-1087);
+    Input::ApplyStickDeadzone(lx, ly, defaults.left_deadzone);
+    Input::ApplyStickDeadzone(rx, ry, defaults.right_deadzone);
+    check(g, "reported Xbox resting axes become exact guest neutral", lx == 128 && ly == 128 && rx == 128 && ry == 128, "");
+    check(g, "physical signed axes preserve endpoints and centre",
+          Input::EncodePhysicalStickAxis(-32768) == 0 && Input::EncodePhysicalStickAxis(0) == 128 &&
+              Input::EncodePhysicalStickAxis(32767) == 255, "");
+    auto cfg = TestConfig();
+    check(g, "old configurations default to independent 15 / 10 percent deadzones",
+          cfg.pc.left_deadzone == 15 && cfg.pc.right_deadzone == 10, "");
     const Input::GamepadTuning neutral;
     bool identity = true;
     for (int x = 0; x < 256; x += 3) {
@@ -905,7 +928,7 @@ void MenuChecks(const CheckFn& check, const fs::path& dir) {
     const auto graphics = menu.ListedIds();
     check(g, "Graphics: not implemented settings and the bridge's presenter rows are not listed",
           contains(graphics, "graphics.renderScale") && !contains(graphics, "graphics.effects") &&
-              contains(graphics, "graphics.textureQuality") &&
+              contains(graphics, "graphics.textureQuality") && contains(graphics, "graphics.drawDistance") &&
               !contains(graphics, "graphics.fsr") && !contains(graphics, "upscaling.output") &&
               !contains(graphics, "upscaling.frameGenMultiplier") && contains(graphics, "graphics.smokeQuality") &&
               contains(graphics, "info.render") && contains(graphics, "graphics.motionBlur") &&
@@ -1429,6 +1452,126 @@ void ShadowQualityChecks(const CheckFn& check, const fs::path& dir) {
           fmt::format("{} keys", on_disk.size()));
 }
 
+// [Graphics] drawDistance (static LOD distance table scaling, from the next start; draw_distance.h)
+void DrawDistanceChecks(const CheckFn& check, const fs::path& dir) {
+    const auto g = "Settings.drawDistance";
+    const auto defaults = TestConfig();
+    const Desc* dd = Find("graphics.drawDistance");
+    check(g, "draw distance exists, a [Graphics] choice from the next start, on either backend",
+          dd && dd->apply == Apply::Restart && dd->type == Type::Choice && dd->table == "Graphics" &&
+              dd->key == "drawDistance" && dd->category == Category::Graphics && dd->needs == 0,
+          "");
+    if (!dd) {
+        return;
+    }
+    check(g, "levels: short, original, long",
+          dd->choices.size() == 3 && dd->choices[0].value == "short" && dd->choices[1].value == "original" &&
+              dd->choices[2].value == "long",
+          "");
+    Service s;
+    const auto file = dir / "draw_distance.toml";
+    std::error_code ec;
+    fs::remove(file, ec);
+    s.Init(defaults, {}, defaults, file, Capability::Window | Capability::LiveVolume);
+    check(g, "default: the game's own (original)",
+          std::get<std::string>(s.Get(*dd)) == "original" && defaults.pc.draw_distance == "original" &&
+              !s.IsOverridden(*dd),
+          "");
+    check(g, "short and long accepted, unknown value refused",
+          s.Set(*dd, Value{std::string("short")}) == SetResult::Ok && s.Current().pc.draw_distance == "short" &&
+              s.Set(*dd, Value{std::string("long")}) == SetResult::Ok && s.Current().pc.draw_distance == "long" &&
+              s.Set(*dd, Value{std::string("ultra")}) == SetResult::Invalid,
+          s.Current().pc.draw_distance);
+    const bool flushed = s.Flush(5000);
+    Overrides on_disk;
+    const auto rep = LoadUserFile(file, on_disk);
+    auto restarted = defaults;
+    ApplyOverrides(restarted, on_disk);
+    check(g, "saved and restored at the next start",
+          flushed && rep.status == LoadReport::Status::Loaded && restarted.pc.draw_distance == "long",
+          fmt::format("{} keys", on_disk.size()));
+
+    using namespace Engine::Render::DrawDistance;
+    check(g, "scale factors: short 0.6, original 1.0, long 1.5, unknown rejected",
+          ScaleForLevel("short") == 0.6f && ScaleForLevel("original") == 1.0f &&
+              ScaleForLevel("long") == 1.5f && !ScaleForLevel("ultra").has_value(),
+          "");
+
+    const auto make_table = [] {
+        std::array<u8, kLodTableBytes> buf{};
+        for (size_t i = 0; i < buf.size(); ++i) {
+            buf[i] = static_cast<u8>((i * 37u + 13u) & 0xffu);
+        }
+        for (size_t row = 0; row < kLodRowCount; ++row) {
+            const float v = kOriginalLodFactors[row];
+            std::memcpy(buf.data() + row * kLodRowStride, &v, sizeof(float));
+        }
+        return buf;
+    };
+    const auto check_scaled = [](const std::array<u8, kLodTableBytes>& before,
+                                 const std::array<u8, kLodTableBytes>& after, float scale) {
+        for (size_t row = 0; row < kLodRowCount; ++row) {
+            float got = 0.0f;
+            const float want = kOriginalLodFactors[row] * scale;
+            std::memcpy(&got, after.data() + row * kLodRowStride, sizeof(float));
+            if (std::memcmp(&got, &want, sizeof(float)) != 0) {
+                return false;
+            }
+            if (std::memcmp(before.data() + row * kLodRowStride + sizeof(float),
+                            after.data() + row * kLodRowStride + sizeof(float),
+                            kLodRowStride - sizeof(float)) != 0) {
+                return false;
+            }
+        }
+        return true;
+    };
+
+    {
+        std::array<u8, kLodTableBytes> raw{};
+        raw.fill(0xA5);
+        const auto before = raw;
+        check(g, "original performs no writes", ApplyToTable(raw, "original") && raw == before, "");
+    }
+    {
+        auto buf = make_table();
+        const auto before = buf;
+        check(g, "short scales only the first float of all 21 rows by 0.6",
+              ApplyToTable(buf, "short") && check_scaled(before, buf, 0.6f), "");
+    }
+    {
+        auto buf = make_table();
+        const auto before = buf;
+        check(g, "long scales only the first float of all 21 rows by 1.5",
+              ApplyToTable(buf, "long") && check_scaled(before, buf, 1.5f), "");
+    }
+    {
+        auto buf = make_table();
+        const float bogus = 0.25f;
+        std::memcpy(buf.data() + 10 * kLodRowStride, &bogus, sizeof(float));
+        const auto before = buf;
+        std::string err;
+        check(g, "mismatch rejects with zero writes", !ApplyToTable(buf, "long", &err) && buf == before && !err.empty(),
+              err);
+    }
+    {
+        auto buf = make_table();
+        const auto before = buf;
+        check(g, "short buffer and unknown level write nothing",
+              !ApplyToTable(std::span<u8>(buf.data(), kLodTableBytes - 1), "short") &&
+                  !ApplyToTable(buf, "ultra") && buf == before,
+              "");
+    }
+    {
+        auto buf = make_table();
+        const auto before = buf;
+        const u64 addr = reinterpret_cast<u64>(buf.data());
+        const bool synthetic_ok =
+            addr <= kLodTableRva || (Install(addr - kLodTableRva, "short") && check_scaled(before, buf, 0.6f));
+        check(g, "Install guards null base, original no-op, and scales accessible table",
+              Install(0, "original") && !Install(0, "short") && !Install(0, "ultra") && synthetic_ok, "");
+    }
+}
+
 void RunChecks(const CheckFn& check, const std::filesystem::path& scratch) {
     std::error_code ec;
     std::filesystem::create_directories(scratch, ec);
@@ -1441,6 +1584,7 @@ void RunChecks(const CheckFn& check, const std::filesystem::path& scratch) {
     AnisotropyChecks(check, scratch);
     AntiAliasingChecks(check, scratch);
     ShadowQualityChecks(check, scratch);
+    DrawDistanceChecks(check, scratch);
     ConfigChecks(check, scratch);
     BindingChecks(check);
     KeyboardMouseChecks(check);

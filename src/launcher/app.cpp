@@ -122,12 +122,13 @@ const std::vector<std::string_view> kSectionIds[kSecCount] = {
     {"upscaling.upscaler", "upscaling.quality", "upscaling.sharpness", "graphics.renderScale",
      "upscaling.frameGeneration", "upscaling.frameGenMultiplier", "upscaling.reflex", "graphics.fov",
      "graphics.reflectionQuality", "graphics.anisotropy", "graphics.antiAliasing", "graphics.shadowQuality",
-     "graphics.textureQuality"},
+     "graphics.textureQuality", "graphics.drawDistance"},
     {"graphics.motionBlur", "graphics.motionBlurStrength", "graphics.smokeQuality", "graphics.particleResolution",
      "graphics.rainShadows"},
     {"input.mouseSensitivity", "input.invertY", "input.mouseDeadzone", "input.captureMouse", "input.motionSensitivity",
-     "input.sideways", "gamepad.vibration", "gamepad.cameraSensitivity", "gamepad.invertCameraX",
-     "gamepad.invertCameraY", "interface.prompts", "game.enterButton", "gamepad.menuButton"},
+     "input.sideways", "gamepad.leftDeadzone", "gamepad.rightDeadzone", "gamepad.vibration",
+     "gamepad.cameraSensitivity", "gamepad.invertCameraX", "gamepad.invertCameraY", "interface.prompts",
+     "game.enterButton", "gamepad.menuButton"},
     {"audio.volume", "audio.device"},
     {"shaders.predictAll", "shaders.precompile", "shaders.showProgress", "shaders.maxSize", "shaders.threads",
      "game.language"},
@@ -1363,6 +1364,10 @@ struct LauncherApp::Impl {
                                        "Относительно собственного поля зрения игры; при прицеливании и беге оно "
                                        "меняется как обычно. В кат-сценах — своё.",
                                        80, 130, 5, [](double v) { return fmt::format("{:.0f} %", v); }));
+            g.items.push_back(SelectRow("graphics.drawDistance", "Дальность прорисовки",
+                                        "Масштабирует таблицу дальностей LOD игры при запуске. «Близкая» (60 %) раньше "
+                                        "упрощает геометрию, «Дальняя» (150 %) дольше удерживает детализацию. Со "
+                                        "следующего запуска."));
             gs.push_back(std::move(g));
         }
         {
@@ -1678,6 +1683,14 @@ struct LauncherApp::Impl {
                         : fmt::format("Поддерживаются <b>DualShock 4</b> и другие контроллеры через SDL. Статус: "
                                       "подключён <b>{}</b>.",
                                       sys.controller)));
+                g.items.push_back(RangeRow("gamepad.leftDeadzone", "Мёртвая зона левого стика",
+                                           "Увеличьте, если персонаж движется при отпущенном стике. Только физический "
+                                           "контроллер; 0 — выключена.", 0, 50, 1,
+                                           [](double v) { return fmt::format("{:.0f} %", v); }));
+                g.items.push_back(RangeRow("gamepad.rightDeadzone", "Мёртвая зона правого стика",
+                                           "Увеличьте, если камера движется при отпущенном стике. До чувствительности и "
+                                           "инверсии; 0 — выключена.", 0, 50, 1,
+                                           [](double v) { return fmt::format("{:.0f} %", v); }));
                 g.items.push_back(RangeRow("gamepad.vibration", "Вибрация",
                                            "Сила вибрации относительно запроса игры; 0 — выключена.", 0, 100, 10,
                                            [](double v) { return v == 0 ? std::string("Выкл.") : fmt::format("{:.0f} %", v); }));
@@ -1692,6 +1705,11 @@ struct LauncherApp::Impl {
             }
             {
                 Group g{.title = "Кнопки"};
+                g.items.push_back(NoteItem("Xbox: <b>View</b> — нажать/держать панель; <b>View + правый стик</b> — свайп "
+                                           "(держите View для удержания панели, можно отпустить стик и атаковать). "
+                                           "<b>View + LB</b> — два пальца. Без гироскопа: <b>L3 + R3</b> — режим "
+                                           "баллончика, правый стик — прицел, <b>A</b> — встряхнуть, <b>RT</b> — краска, "
+                                           "<b>RB</b> — центр. Родные сенсоры PlayStation сохраняются."));
                 g.items.push_back(SelectRow("interface.prompts", "Подсказки кнопок",
                                             "«Автоматически» — по последнему использованному устройству: Xbox — его "
                                             "кнопки, PlayStation — оригинальные значки игры."));

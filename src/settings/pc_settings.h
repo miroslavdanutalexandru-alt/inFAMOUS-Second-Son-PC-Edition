@@ -61,6 +61,9 @@ struct PcSettings {
     // [Graphics] the city's high-resolution texture packs (src/engine/render/texture_quality.h); both backends, from
     // the next start. "high" (the 4 nearest blocks, the game's) | "medium" (2) | "low" (none: half-size textures)
     std::string texture_quality = "high";
+    // [Graphics] static LOD distance table scaling (src/engine/render/draw_distance.h); both backends, from the next
+    // start. "short" (60 %) | "original" (100 %, the game's own) | "long" (150 %)
+    std::string draw_distance = "original";
     // [Graphics] upscaling and frame generation (native backend; docs/UPSCALING_FRAME_GENERATION.md)
     std::string upscaler = "off";            // "off" | "dlss" | "fsr"
     std::string upscale_quality = "quality"; // "native" | "quality" | "balanced" | "performance" | "ultra"
@@ -74,6 +77,8 @@ struct PcSettings {
     double camera_sensitivity = 1.0; // right stick deflection multiplier, on top of the game's own option
     bool invert_camera_x = false;    // mirrors the right stick (the game has its own inversion options too)
     bool invert_camera_y = false;
+    u32 left_deadzone = 15;          // radial physical stick deadzones, 0..50 %
+    u32 right_deadzone = 10;
     std::string menu_button = "off"; // a shortcut to the PC settings besides the game's Settings screen: "guide" | "l3r3" | "off"
 
     // [Interface]: SecondSonPC's own menu (the game's menus and prompts are the game's)

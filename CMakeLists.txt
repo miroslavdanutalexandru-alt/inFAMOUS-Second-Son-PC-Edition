@@ -30,6 +30,7 @@ add_library(sspc_runtime STATIC
     src/engine/guest_probe.cpp
     src/engine/job_system.cpp
     src/engine/mouse_camera.cpp
+    src/engine/particles/particle_late_read.cpp
     src/engine/particles/smoke_quality.cpp
     src/engine/render/dcb_scan.cpp
     src/engine/render/frame_trace.cpp
@@ -46,6 +47,7 @@ add_library(sspc_runtime STATIC
     src/engine/render/rain_shadows.cpp
     src/engine/render/shadow_quality.cpp
     src/engine/render/texture_quality.cpp
+    src/engine/render/draw_distance.cpp
     src/engine/ui/game_menu.cpp
     src/engine/render/display_plan.cpp
     src/engine/render/render_resolution.cpp
@@ -329,6 +331,7 @@ set(SSPC_PC_SETTINGS_SOURCES
     src/input/binding_rules.cpp
     src/input/device_tracker.cpp
     src/input/gamepad_tuning.cpp
+    src/input/gamepad_controls.cpp
     src/settings/experiments.cpp
     src/settings/registry.cpp
     src/settings/settings_checks.cpp

@@ -321,6 +321,19 @@ QList<SettingDef> Build() {
         v << d;
     }
     {
+        auto d = Def("graphics.drawDistance", "Graphics", "drawDistance", S::Rendering, T::Choice, "Дальность прорисовки",
+                     "Draw distance");
+        d.groupRu = gQRu; d.groupEn = gQEn;
+        d.builtinDefault = QStringLiteral("original");
+        d.needsGame = GameCaps::EngineHooks;
+        d.choices = {{"short", "Близкая (60 %)", "Short (60 %)"},
+                     {"original", "Исходная (100 %)", "Original (100 %)"},
+                     {"long", "Дальняя (150 %)", "Long (150 %)"}};
+        Help(d, "Масштабирует таблицу дальностей LOD игры при запуске. Со следующего запуска.",
+             "Scales the game's LOD distance table at start. From the next start.");
+        v << d;
+    }
+    {
         auto d = Def("shaders.precompile", "ShaderCache", "precompile", S::Rendering, T::Bool, "Готовить шейдеры при запуске",
                      "Prepare shaders at start");
         d.groupRu = gShRu; d.groupEn = gShEn;
@@ -462,6 +475,34 @@ QList<SettingDef> Build() {
         d.builtinDefault = QStringLiteral("auto");
         d.choices = {{"auto", "Как в игре", "As the game"}, {"ru", "Русский", "Русский"}, {"en", "English", "English"}};
         v << d;
+    }
+
+    // Physical controller settings use the runtime's integer percentage keys.
+    {
+        auto d = Def("gamepad.leftDeadzone", "Gamepad", "leftDeadzone", S::Game, T::Int,
+                     "Мёртвая зона левого стика", "Left stick deadzone");
+        d.groupRu = QStringLiteral("Контроллер"); d.groupEn = QStringLiteral("Controller");
+        d.min = 0; d.max = 50; d.step = 1; d.unit = QStringLiteral("%");
+        d.builtinDefault = qint64(15);
+        Help(d, "Радиальная мёртвая зона физического стика движения. Увеличьте при дрейфе; 0 % — выключена. "
+                "Клавиатура и мышь не затрагиваются. Xbox: View — нажать/держать панель, View + правый стик — свайп; "
+                "держите View для удержания панели при атаке. View + LB — два пальца. L3 + R3 — баллончик, "
+                "правый стик — прицел, A — встряхнуть, RT — краска, RB — центр. Родные сенсоры сохраняются.",
+             "Radial deadzone of the physical movement stick. Increase for drift; 0 % disables it. "
+             "Keyboard and mouse are unaffected. Xbox: View presses/holds the pad; View + right stick swipes. "
+             "Keep View held to hold a panel while attacking. View + LB: two fingers. L3 + R3: spray mode; "
+             "right stick: aim, A: shake, RT: spray, RB: recenter. Native touchpad/gyro are preserved.");
+        v << d;
+        auto r = Def("gamepad.rightDeadzone", "Gamepad", "rightDeadzone", S::Game, T::Int,
+                     "Мёртвая зона правого стика", "Right stick deadzone");
+        r.groupRu = d.groupRu; r.groupEn = d.groupEn;
+        r.min = 0; r.max = 50; r.step = 1; r.unit = QStringLiteral("%");
+        r.builtinDefault = qint64(10);
+        Help(r, "Радиальная мёртвая зона физического стика камеры, до чувствительности и инверсии. "
+                "Увеличьте при дрейфе; 0 % — выключена. Клавиатура и мышь не затрагиваются.",
+             "Radial deadzone of the physical camera stick, before sensitivity and inversion. "
+             "Increase for drift; 0 % disables it. Keyboard and mouse are unaffected.");
+        v << r;
     }
 
     // ------------------------------------------------------------------ Experiments (experiments.cpp): applied at start
