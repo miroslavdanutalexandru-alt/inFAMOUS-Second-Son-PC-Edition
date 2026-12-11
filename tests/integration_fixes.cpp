@@ -7,6 +7,7 @@
 #include "input/mouse_follow_hold.h"
 #include "input/dual_touchpad.h"
 #include "runtime/gpu/upscale/scene_jitter.h"
+#include "runtime/gpu/dyn_res_governor.h"
 
 struct ScalarMaskOps {
     using Value = std::uint32_t;
@@ -78,5 +79,41 @@ int main() {
     Check(!SecondSon::Input::MapDualTouchpad(0, 1, 0, 0, touch), "ignore extra physical fingers");
     Check(!SecondSon::Input::MapDualTouchpad(0, 0, std::numeric_limits<float>::quiet_NaN(), 0, touch),
           "reject nonfinite coordinates");
-    std::cout << "PASS: 296608 quad masks, mouse auto-follow lifecycle, dual-trackpad mapping\n";
+    namespace DR = SecondSon::Gpu::DynRes;
+    Check(DR::FloorLevel(75) == 6 && DR::FloorLevel(50) == 4 && DR::FloorLevel(80) == 7, "dynres floor levels");
+    const DR::Size base{2560, 1440};
+    const DR::Size l6 = DR::LevelSize(base, 6);
+    Check(l6.width == 1920 && l6.height == 1080, "dynres level 6/8 of 2560x1440");
+    Check(DR::LevelSize(base, 8).width == 2560 && DR::LevelSize({1280, 720}, 4).width == 640 &&
+          DR::LevelSize({1280, 720}, 4).height == 360, "dynres ladder bounds");
+    {
+        DR::Governor g;
+        double t = 0;
+        auto win = [&](double ms) { t += 200; return g.OnWindow(ms, 13.9, 6, t); };
+        Check(win(15).step == DR::Governor::Step::None, "dynres one window over budget holds");
+        Check(win(15).step == DR::Governor::Step::Down && g.Level() == 7, "dynres two windows over budget step down");
+        Check(win(15).step == DR::Governor::Step::None, "dynres settle window after a step");
+        win(15);
+        Check(win(15).step == DR::Governor::Step::Down && g.Level() == 6, "dynres second step down");
+        win(15); win(15);
+        Check(win(15).step == DR::Governor::Step::None && g.Level() == 6, "dynres floor holds");
+        win(5); win(5); win(5); // (settle-free: no step happened)
+        Check(g.Level() == 7, "dynres three headroom windows step up");
+        win(5);                 // settle
+        Check(win(9).step == DR::Governor::Step::None && g.Level() == 7, "dynres predicted over 0.8x budget holds");
+        win(15);
+        const auto r = win(15);
+        Check(r.step == DR::Governor::Step::Down && r.up_windows_doubled && g.UpWindows() == 6,
+              "dynres undone step up doubles the windows needed");
+        win(1); // settle
+        for (int i = 0; i < 5; ++i) win(1);
+        Check(g.Level() == 6, "dynres needs the doubled run of windows");
+        win(1);
+        Check(g.Level() == 7, "dynres steps up after the doubled run");
+        t += 61000;
+        Check(win(10).up_windows_reset && g.UpWindows() == 3, "dynres windows needed reset after 60 s");
+        g.Skip();
+        Check(g.ClampTo(8) && g.Level() == 8, "dynres floor raise clamps the level");
+    }
+    std::cout << "PASS: 296608 quad masks, mouse auto-follow lifecycle, dual-trackpad mapping, dynres governor\n";
 }

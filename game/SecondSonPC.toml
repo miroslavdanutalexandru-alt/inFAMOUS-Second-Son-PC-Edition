@@ -102,6 +102,10 @@ renderScale = "auto"               # the 3D scene against the resolution: "auto"
 fov = 100                          # 80..130 %: the player camera's field of view (cut-scenes keep theirs)
 drawDistance = "original"          # "short" (60 %) | "original" (100 %, the game's) | "long" (150 %):
                                    # the game's LOD distance table scaled at start (docs/DRAW_DISTANCE.md)
+dynamicResolution = "off"          # "on": with DLSS / FSR below Native (--gpu-backend sspc) the scene's render size
+                                   # follows the GPU's time per frame (1/8 steps of the upscaling quality's size)
+dynamicResolutionFloor = 75        # 50..95 %: the lowest render size, per side, of the upscaling quality's
+dynamicResolutionMaxFps = 72       # 30..240: the frame rate aimed at (at most the frame rate limit and the refresh rate)
 
 [Gamepad]                          # real controllers (DualShock 4 and others)
 leftDeadzone = 15                  # radial movement stick deadzone, 0..50 %; 0 = off (not keyboard/mouse)
