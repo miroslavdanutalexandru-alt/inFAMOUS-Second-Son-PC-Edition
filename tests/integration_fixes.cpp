@@ -9,6 +9,7 @@
 #include "runtime/gpu/upscale/scene_jitter.h"
 #include "runtime/gpu/dyn_res_governor.h"
 #include "runtime/audio/gain_ramp.h"
+#include "runtime/gpu/upscale/dlss_preset.h"
 
 struct ScalarMaskOps {
     using Value = std::uint32_t;
@@ -175,5 +176,15 @@ int main() {
         Check(GainRampEnd(0.0f, 1.0f, buf, fade) > 0.0f && GainRampEnd(0.0f, 1.0f, buf, fade) < 0.2f,
               "an unmute ramps up, not a step");
     }
-    std::cout << "PASS: 296608 quad masks, mouse auto-follow lifecycle, dual-trackpad mapping, dynres governor + effects first, upscaler history hold, audio fade\n";
+    {
+        using SecondSon::Gpu::Upscale::ParseDlssPreset;
+        using SecondSon::Gpu::Upscale::kNoDlssPreset;
+        Check(ParseDlssPreset("K") == 11 && ParseDlssPreset("m") == 13 && ParseDlssPreset("E") == 5,
+              "DLSS presets map to NGX's render preset values");
+        Check(ParseDlssPreset("0") == 0 && ParseDlssPreset("default") == 0, "0 / default is the driver's choice");
+        Check(ParseDlssPreset("G") == kNoDlssPreset && ParseDlssPreset("KK") == kNoDlssPreset &&
+                  ParseDlssPreset("") == kNoDlssPreset,
+              "reserved, removed or malformed presets are refused");
+    }
+    std::cout << "PASS: 296608 quad masks, mouse auto-follow lifecycle, dual-trackpad mapping, dynres governor + effects first, upscaler history hold, audio fade, DLSS preset\n";
 }
