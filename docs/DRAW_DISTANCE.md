@@ -36,6 +36,19 @@ file all store the same `[Graphics] drawDistance` value; the user file overrides
   page (`0xda08c0 & 0xfff = 0x8c0`), so the restore covers exactly the page that was changed.
 - Base + RVA + size is overflow-checked before the pointer is formed, and a zero base is rejected.
 
+## Checked against the game binary
+
+Read-only check of v1.07 `CUSA00004\eboot.bin` (SELF segment 5 is the RW data segment at vaddr `0xda0000`):
+
+- The 21 rows at `0xda08c0` hold exactly the factors above. Row layout: `+0x0` float LOD factor, `+0x4` int
+  (0, then -1..-3), `+0x8` float distance (1e6 down to 500), `+0xc` float, `+0x10` int flags.
+- Eleven instructions address the table (`lea reg, [rip -> 0xda08c0]`), always indexed by the quality step at
+  `[obj + 0x1dca8]` times 20. Only `0x5810a2` and `0x581219` read the first float: `vmulss xmm0, [table + i*20]`,
+  stored to `[view + 0x5a8]`. That is the LOD scale `0x584280` returns (`[[rdi + 0x608] + 0x5a8]`) to the
+  culling and draw-list code at `0x19cf20`, `0x19fc50` and `0x1a2130`. The other readers use `+0x4`, `+0xc` and
+  `+0x10`, which are never written.
+- No relocation points into the table, so a start-up write is seen by every reader.
+
 ## Provenance
 
 The data facts — the address, the 20-byte stride, 21 rows and the 21 original factors — are taken from

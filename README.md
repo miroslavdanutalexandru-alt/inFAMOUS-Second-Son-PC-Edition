@@ -401,6 +401,7 @@ shadPS4 is also what the build is assembled on: its CMake target, its third-part
 - There is a disk cache of translated SPIR-V with reflection, plus the driver's `VkPipelineCache` with device and driver checks.
 - Static prediction derives shader programs, descriptor layouts and pipeline states from the game's pack files and engine structures. Hold-out accuracy for whole render-pass pipelines is 87–90 %, and ~87 % of compute keys.
 - The preparation window builds them before the game starts. It runs once, and again after a driver or SecondSonPC update.
+- If the driver crashes while the preparation builds pipelines (seen on AMD, issue #2), the next preparation skips the pipelines that were being built (listed in `predict_quarantine.txt` in the shader cache folder under `cache\shaders\`) and finishes. The game builds a skipped pipeline when it is used. Deleting that file retries them.
 
 ### Upscaling and frame generation
 
